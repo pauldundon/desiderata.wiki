@@ -21,7 +21,7 @@ The server should support storage of any media type, and provide special process
 ### Add support for static files
 The resource factory application will be made up from static files, so the server must be able to access these and serve them to the client.
 
-### Serve the browser application
+### Serve the resource factory application
 If the client makes a request for a JSON desideratum in text/html format, we treat this as a request to supply the resource factory application
 
 ### Link to collections from /
