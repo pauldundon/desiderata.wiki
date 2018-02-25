@@ -12,66 +12,92 @@ There is no particular justification for this. Our principal approach to the com
 
 The instinct to engineer around concerns of efficiency tempts us to construct APIs which are in effect SQL queries over HTTP. The characteristics of REST - moving large, self-contained hypermedia objects around the web - are lost. As an example of this, consider the following use case. We have a list of contacts in our database and each one has a photograph. We want to render the first ten contacts in a grid, and we are writing the code in PHP so all the rendering is done on the server. We might plausibly end up with something like:
 
-`<div class="contact-table">`
-`<div class="contact-row">`
-`...`
-`<img src="contacts/image1.png">`
-`...`
-`</div>`
-`<div class="contact-row">`
-`...`
-`<img src="contacts/image2.png">`
-`...`
-`</div>`
-
-`...`
-`</div>`
+```html
+<div class="contact-table">
+    <div class="contact-row">
+        ...
+        <img src="contacts/image1.png">
+        ...
+    </div>
+    <div class="contact-row">
+        ...
+        <img src="contacts/image2.png">
+        ...
+    </div>
+    ...
+</div>
+```
 
 There's nothing exciting or problematic here. If we were using an API and rendering this list on the client, we might expect JSON something like the following:
 
-`{contacts:[ {..., image='contacts/image1.png', ...},{..., image='contacts/image2.png', ...}...]}`
-
+```
+{"contacts":
+    [
+        {..., image='contacts/image1.png', ...},
+        {..., image='contacts/image2.png', ...},
+        ...
+    ]
+}
+```
 We could, however, do something different. Going back to the PHP scenario, we might render html like this:
 
-`<div class="contact-table">`
-`<div class="contact-row">`
-`...`
-`<img src="data:image/png;abcdef...">`
-`...`
-`</div>`
-`<div class="contact-row">`
-`...`
-`<img src="data:image/png;112233...">`
-`...`
-`</div>`
-
-`...`
-`</div>`
+```html
+<div class="contact-table">
+    <div class="contact-row">
+        ...
+        <img src="data:image/png;87AFHGD...">
+        ...
+    </div>
+    <div class="contact-row">
+        ...
+        <img src="data:image/png;SSFJHD9...">
+        ...
+    </div>
+    ...
+</div>
+```
 
 The difference here is that there is no need for the client to download the images; everything is sent in a single network transaction. Yet, it would never occur to us to do this - we expect that the client will dereference the links in the first example, and it doesn't bother us that this will necessitate lots of trips across the network.
 
 Consider, though an analogous situation in which we have a queue of customer queries. Each underlying record contains a customer ID but we want our list to show the customer's email:
 
+```html
 <div class='message-list'>
-<div class='message'>
-...
-<div>daphne@scooby.com</div>
-...
+    <div class='message'>
+        ...
+        <div>daphne@scooby.com</div>
+        ...
+    </div>
+    <div class='message'>
+        ...
+        <div>freddy@scooby.com</div>
+        ...
+    </div>
 </div>
-<div class='message'>
-...
-<div>freddy@scooby.com</div>
-...
-</div>
-</div>
-
+```
 How should we structure the JSON in the API case? If we are consistent with the image case, then we say that the customer record is a separate resource, like the image; that we link to that resource from the message list, like the image is linked from the contact; and that it's up to the browser to resolve these links. Our JSON would look like the following:
 
-`{messages: [{contact: 'contacts/daphne', ...}, {contact:'contacts/freddy', ...}...]}`
+```
+{"messages":
+    [
+        {contact: 'contacts/daphne', ...},
+        {contact: 'contacts/freddy', ...},
+        ...
+    ]
+}
+```
 
 We would then have code to recover the contact resources and use the email from them. However, we are tempted, because we are thinking in terms of records and therefore worrying about efficiency, to have JSON like the following:
 
-`{messages: [{contactEmail: 'daphne@scooby.com', ...}, {contactEmail:'freddy@scooby.com', ...}...]}`
+```
+{"messages":
+    [
+        {contactEmail: 'daphne@scooby.com', ...},
+        {contactEmail:'freddy@scooby.com', ...},
+        ...
+    ]
+}
+```
 
 This optimisation makes work for us on the server, which is bad, but it also means that there are now two places in the data that comes from the API that contain the contact email, which is worse. If we recover a single message, we now expect it to contain the contact email; and that raises questions about what happens if we try to update that field. Does it find a new contact? Return an error status? Change the email address on the existing contact? None of these is difficult to do, and all of them make sense in some respect, but it's another design decision and another level of complication in our code.
 
